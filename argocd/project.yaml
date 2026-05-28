@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+spec:
+  description: Apps owned by the platform team
+  sourceRepos:
+    - https://github.com/your-org/gitops-config.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: myapp
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"

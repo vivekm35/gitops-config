@@ -1,0 +1,4 @@
+*.tgz
+charts/**/charts/
+.DS_Store
+*.swp

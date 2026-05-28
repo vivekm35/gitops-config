@@ -1,0 +1,37 @@
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: gitops-platform
+  region: us-east-1
+  version: "1.30"
+
+# IAM OIDC provider is required for IRSA (service-account IAM roles),
+# used by the AWS Load Balancer Controller and others.
+iam:
+  withOIDC: true
+
+managedNodeGroups:
+  - name: workers
+    instanceType: t3.large
+    desiredCapacity: 3
+    minSize: 2
+    maxSize: 6
+    volumeSize: 30
+    privateNetworking: true
+    labels: { role: worker }
+    iam:
+      withAddonPolicies:
+        autoScaler: true
+        cloudWatch: true
+        ebs: true
+
+addons:
+  - name: vpc-cni
+  - name: coredns
+  - name: kube-proxy
+  - name: aws-ebs-csi-driver
+
+cloudWatch:
+  clusterLogging:
+    enableTypes: ["api", "audit", "authenticator", "controllerManager", "scheduler"]

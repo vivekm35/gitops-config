@@ -1,0 +1,38 @@
+# Values for prometheus-community/kube-prometheus-stack.
+# Keeps the operator watching ServiceMonitors/PrometheusRules from ALL
+# namespaces (so the app's own ServiceMonitor + alert rules are picked up).
+
+prometheus:
+  prometheusSpec:
+    retention: 15d
+    # Do NOT restrict by helm-release label, so app-shipped monitors are found.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 250m, memory: 1Gi }
+      limits:   { cpu: "1",  memory: 2Gi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources: { requests: { storage: 20Gi } }
+
+grafana:
+  adminPassword: "change-me-in-a-secret"
+  defaultDashboardsEnabled: true
+  # Auto-load any ConfigMap labeled grafana_dashboard=1 as a dashboard.
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL
+  persistence:
+    enabled: true
+    size: 5Gi
+
+# kube-state-metrics powers the deployment/pod-restart panels & alerts.
+kube-state-metrics:
+  enabled: true
+nodeExporter:
+  enabled: true

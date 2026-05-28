@@ -1,0 +1,90 @@
+# ---------------------------------------------------------------------------
+# Default values. CI patches only image.tag; everything else is git-reviewed.
+# ---------------------------------------------------------------------------
+replicaCount: 3
+
+image:
+  # Full ECR repo URI, e.g. 123456789012.dkr.ecr.us-east-1.amazonaws.com/myapp
+  repository: 123456789012.dkr.ecr.us-east-1.amazonaws.com/myapp
+  tag: sha-bootstrap          # <-- overwritten by the CI "bump-gitops" job
+  pullPolicy: IfNotPresent
+
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+# Rolling update tuned for fast, safe releases: never drop below desired
+# capacity, add one extra pod at a time. Combined with readiness probes this
+# means bad pods never receive traffic.
+strategy:
+  type: RollingUpdate
+  maxSurge: 1
+  maxUnavailable: 0
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+# Probe timings are deliberately tight so Kubernetes detects a bad release
+# in seconds, which is what makes sub-2-minute recovery possible.
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 3
+    periodSeconds: 5
+    failureThreshold: 2
+  startup:
+    path: /healthz
+    periodSeconds: 3
+    failureThreshold: 10
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+  host: myapp.example.com
+
+# Prometheus Operator scrape config for this service.
+serviceMonitor:
+  enabled: true
+  interval: 15s
+  path: /metrics
+
+# Alerting rules shipped with the app (PrometheusRule CR).
+prometheusRule:
+  enabled: true
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]

@@ -1,0 +1,50 @@
+{{- if .Values.prometheusRule.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "myapp.fullname" . }}
+  labels:
+    release: kube-prometheus-stack
+    {{- include "myapp.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: myapp.rules
+      rules:
+        # High 5xx error rate over 5m -> page; this is the signal that most
+        # often triggers a rollback during a bad release.
+        - alert: MyAppHighErrorRate
+          expr: |
+            sum(rate(app_errors_total[5m]))
+              /
+            sum(rate(app_requests_total[5m])) > 0.05
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "myapp 5xx error rate above 5%"
+            description: "Error ratio is {{`{{ $value | humanizePercentage }}`}} over 5m."
+
+        # Crash-looping pods.
+        - alert: MyAppPodRestarting
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace="myapp"}[10m]) > 3
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "myapp pod restarting frequently"
+            description: "Pod {{`{{ $labels.pod }}`}} restarted >3 times in 10m."
+
+        # Deployment stuck (available < desired) — catches a wedged rollout.
+        - alert: MyAppDeploymentDegraded
+          expr: |
+            kube_deployment_status_replicas_available{namespace="myapp",deployment="myapp"}
+              <
+            kube_deployment_spec_replicas{namespace="myapp",deployment="myapp"}
+          for: 3m
+          labels:
+            severity: warning
+          annotations:
+            summary: "myapp deployment degraded"
+            description: "Available replicas below desired for 3m."
+{{- end }}

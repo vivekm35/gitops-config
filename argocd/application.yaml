@@ -1,0 +1,48 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: myapp
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+
+  source:
+    repoURL: https://github.com/your-org/gitops-config.git
+    targetRevision: main
+    path: charts/myapp
+    helm:
+      valueFiles:
+        - values.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: myapp
+
+  # ----- This block is what delivers automated recovery in <2 minutes -----
+  syncPolicy:
+    automated:
+      prune: true        # delete resources removed from git
+      selfHeal: true     # revert any out-of-band drift back to git state
+      allowEmpty: false
+    syncOptions:
+      - CreateNamespace=true
+      - PrunePropagationPolicy=foreground
+      - ApplyOutOfSyncOnly=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s     # 5s, 10s, 20s, 40s, 80s — fast first retries
+        factor: 2
+        maxDuration: 2m
+
+  # Keep enough history to roll back to any recent good release instantly.
+  revisionHistoryLimit: 20
+
+  # Ignore replica count managed by the HPA so it isn't seen as drift.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas

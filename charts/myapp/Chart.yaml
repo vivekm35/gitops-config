@@ -1,0 +1,6 @@
+apiVersion: v2
+name: myapp
+description: GitOps-managed sample service for AWS EKS
+type: application
+version: 0.1.0          # chart version (bump on template changes)
+appVersion: "1.0.0"     # informational; real version is image.tag

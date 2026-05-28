@@ -1,0 +1,27 @@
+# OPTIONAL alternative to the CI "bump-gitops" job.
+# With ArgoCD Image Updater installed, ArgoCD itself watches ECR for new tags
+# matching the pattern and writes the change back to git. If you use this, you
+# can delete the bump-gitops job from the GitHub Actions workflow.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: myapp
+  namespace: argocd
+  annotations:
+    argocd-image-updater.argoproj.io/image-list: app=123456789012.dkr.ecr.us-east-1.amazonaws.com/myapp
+    argocd-image-updater.argoproj.io/app.update-strategy: newest-build
+    argocd-image-updater.argoproj.io/app.allow-tags: regexp:^sha-[0-9a-f]{12}$
+    argocd-image-updater.argoproj.io/write-back-method: git
+    argocd-image-updater.argoproj.io/app.helm.image-tag: image.tag
+    argocd-image-updater.argoproj.io/app.helm.image-name: image.repository
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/your-org/gitops-config.git
+    targetRevision: main
+    path: charts/myapp
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: myapp
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
